@@ -190,6 +190,10 @@ def purge_messages(days: int | None = None) -> int:
     cutoff = time.time() - (days or retention_days()) * 86400
     with connect() as c:
         deleted = c.execute("DELETE FROM message_log WHERE ts < ?", (cutoff,)).rowcount
+        c.execute("DELETE FROM held WHERE ts < ? AND status != 'pending'", (cutoff,))
+        c.execute("DELETE FROM messages WHERE ts < ?", (cutoff,))
+        c.execute("DELETE FROM inbound_ledger WHERE claimed_at < ?", (cutoff,))
+        c.execute("DELETE FROM send_log WHERE sent_at < ?", (cutoff,))
     _last_purge = time.time()
     return deleted
 

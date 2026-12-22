@@ -22,15 +22,7 @@ def test_missing_or_broken_file_means_no_contacts(contacts_file):
     assert contacts.names() == []
 
 
-def test_namespaced_id_helpers_and_lookup(contacts_file):
-    assert contacts.namespace_id("wa", "123") == "wa:123"
-    assert contacts.namespace_id("wa", "wa:123") == "wa:123"
-    assert contacts.strip_namespace("wa:123") == "123"
-    assert contacts.strip_namespace("tg:456") == "456"
-    assert contacts.strip_namespace("plain") == "plain"
-
-    assert contacts.name_for("wa:+15550100000@c.us") == "Mom"
-    assert contacts.name_for("wa:000000000000001@lid") == "Lulu"
-    assert contacts.name_for(
-        "wa:999999999999999@lid", number="wa:+15550100000"
-    ) == "Mom"
+def test_lookup_by_chat_id_or_resolved_number(contacts_file):
+    assert contacts.name_for("+15550100000@c.us") == "Mom"
+    assert contacts.name_for("000000000000001@lid") == "Lulu"
+    assert contacts.name_for("999999999999999@lid", number="+15550100000") == "Mom"

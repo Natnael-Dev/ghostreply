@@ -155,3 +155,27 @@ def test_judge_fails_closed_on_odd_output(monkeypatch, content):
 def test_judge_fails_closed_on_exception(monkeypatch):
     monkeypatch.setattr(judge, "_get_client", lambda: _FakeClient(exc=RuntimeError("boom")))
     assert real_passes("where are you", "at home", []) is False
+
+
+def test_error_after_the_id_is_claimed_still_holds(signed_in, monkeypatch):
+    from app import main
+
+    def boom(*args):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(main, "run_agent", lambda **kw: {
+        "resolved_text": "where are you", "history": [], "reply_text": "at home",
+        "grounded": True, "needs_owner": False})
+    monkeypatch.setattr(main, "_hold_reason", boom)
+    body = {"id": "boom-1", "from": "15550100000@c.us", "body": "where are you"}
+    r = signed_in.post("/webhook", json=body, headers={"x-bridge-token": "bridge-secret"})
+    assert r.json() == {"action": "hold", "reason": "error"}
+    assert len(signed_in.get("/api/held").json()["items"]) == 1
+
+
+def test_failed_automatic_send_is_queued_for_the_owner(signed_in):
+    body = {"from": "15550100000@c.us", "body": "where are you", "reply_text": "at home"}
+    assert signed_in.post("/send-failed", json=body).status_code == 401
+    signed_in.post("/send-failed", json=body, headers={"x-bridge-token": "bridge-secret"})
+    item = signed_in.get("/api/held").json()["items"][0]
+    assert (item["reason"], item["reply"]) == ("send_failed", "at home")

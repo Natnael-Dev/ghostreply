@@ -12,7 +12,7 @@ from app.log import log_event
 
 router = APIRouter()
 AUTH = [Depends(require_auth)]
-_NAMED_KINDS = {"auto_reply", "held", "held_sent"}  # audit rows whose target is a chat id
+_NAMED_KINDS = {"auto_reply", "held", "held_sent", "send_unknown"}  # audit rows whose target is a chat id
 RANGE_LABELS = {"today": "today", "yesterday": "yesterday", "last_7_days": "in the last 7 days", "all": "in the stored history"}
 
 

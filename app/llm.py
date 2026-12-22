@@ -99,7 +99,7 @@ def chat_model() -> str:
 def _get_client() -> OpenAI:
     global _client
     if _client is None:
-        _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=60)
+        _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=45, max_retries=0)
     return _client
 
 

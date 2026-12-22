@@ -711,7 +711,7 @@
 
   // ---- message lists (chat results and the Messages tab share this) ----
   const OUTCOME = { replied: "answered automatically", held: "held for you", auto: "auto-reply",
-                    held_sent: "sent after your approval", dashboard: "sent from this dashboard" };
+                    approved: "sent after your approval", dashboard: "sent from this dashboard" };
   function fmtTime(ts) {
     const d = new Date(ts * 1000), today = d.toDateString() === new Date().toDateString();
     return d.toLocaleString([], today ? { hour: "2-digit", minute: "2-digit" }
@@ -765,6 +765,7 @@
     promise: "It would promise something for you",
     judge: "A safety check flagged the reply",
     rate_limit: "Too many replies in a short time",
+    send_failed: "An automatic reply may not have been delivered. Check WhatsApp first",
   };
   const heldList = $("heldList");
 

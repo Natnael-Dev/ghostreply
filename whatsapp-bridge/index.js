@@ -23,7 +23,7 @@ if (!BRIDGE_API_TOKEN) {
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8000/webhook";
 const ALLOWED_CONTACTS = (process.env.ALLOWED_CONTACTS || "")
   .split(",")
-  .map((c) => c.trim())
+  .map((c) => c.replace(/\D/g, ""))
   .filter(Boolean);
 const REPLY_DELAY_MIN_MS = 2500;
 const REPLY_DELAY_MAX_MS = 6000;
@@ -88,6 +88,15 @@ async function sendReplyWithTyping(msg, text) {
   await client.sendMessage(msg.from, text);
 }
 
+// Tell the backend so the owner sees it. The bridge never retries a send itself.
+async function reportFailedSend(payload, replyText) {
+  const { from, number, body } = payload;
+  await axios.post(new URL("/send-failed", BACKEND_URL).href, { from, number, body, reply_text: replyText }, {
+    timeout: 30000,
+    headers: { "x-bridge-token": BRIDGE_API_TOKEN },
+  });
+}
+
 async function handleMessage(msg) {
   if (!isDirectChat(msg)) return;
 
@@ -106,7 +115,12 @@ async function handleMessage(msg) {
   });
 
   if (data.action === "send" && data.reply_text) {
-    await sendReplyWithTyping(msg, data.reply_text);
+    try {
+      await sendReplyWithTyping(msg, data.reply_text);
+    } catch (err) {
+      console.error("Automatic reply failed:", err.message);
+      await reportFailedSend(payload, data.reply_text);
+    }
   } else if (data.action === "hold") {
     console.log("Reply held for owner approval.");
   }

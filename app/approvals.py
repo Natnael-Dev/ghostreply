@@ -65,9 +65,9 @@ def _deliver(item_id: int, chat_id: str, text: str) -> None:
     except httpx.ConnectError:
         _not_sent(item_id)
     except httpx.HTTPStatusError as err:
-        _not_sent(item_id) if err.response.status_code < 500 else _unknown(item_id)
-    except httpx.HTTPError:
-        _unknown(item_id)
+        _not_sent(item_id) if err.response.status_code < 500 else _unknown(item_id, chat_id)
+    except Exception:
+        _unknown(item_id, chat_id)
 
 
 def _not_sent(item_id: int) -> None:
@@ -75,9 +75,9 @@ def _not_sent(item_id: int) -> None:
     raise HTTPException(502, "Couldn't send. Is the WhatsApp bridge running?")
 
 
-def _unknown(item_id: int) -> None:
+def _unknown(item_id: int, chat_id: str) -> None:
     db.transition(item_id, "sending", "send_unknown")
-    db.log("send_unknown", str(item_id))
+    db.log("send_unknown", chat_id)
     raise HTTPException(502, "Not sure it was delivered. Check WhatsApp before writing again.")
 
 

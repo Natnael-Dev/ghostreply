@@ -68,6 +68,8 @@ def message_reason(msg) -> str:
 
 
 def keyword_reason(incoming: str, reply: str) -> str:
+    reply = reply.replace("\u2019", "'")
+    incoming = incoming.replace("\u2019", "'")
     both = f"{incoming}\n{reply}"
     if MONEY.search(both):
         return "money"

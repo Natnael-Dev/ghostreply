@@ -245,7 +245,9 @@ async def send_location(body: SendLocationRequest):
     if not fix:
         raise HTTPException(409, "No phone location fix available")
     payload = {"contact": body.contact, "latitude": fix["lat"], "longitude": fix["lon"]}
-    return await _send("location", "/send-location", payload, cooldown=20)
+    result = await _send("location", "/send-location", payload, cooldown=20)
+    db.set_setting("phone_location", "")
+    return result
 
 
 @router.post("/api/transcribe", dependencies=[Depends(require_auth)])

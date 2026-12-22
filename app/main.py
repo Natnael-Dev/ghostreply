@@ -1,5 +1,6 @@
 """FastAPI entry point: receives messages from the WhatsApp bridge and decides send or hold."""
 import hmac
+import logging
 import os
 
 from dotenv import load_dotenv
@@ -23,6 +24,8 @@ app = FastAPI(title="GhostReply", docs_url=None, redoc_url=None, openapi_url=Non
 for router in (dashboard_router, assistant_router, approvals_router, controls_router):
     app.include_router(router)
 db.init()
+# Access logs would record query strings, which can contain contact names.
+logging.getLogger("uvicorn.access").disabled = True
 
 
 class IncomingMessage(BaseModel):
@@ -98,23 +101,51 @@ def _send(msg: IncomingMessage, name: str | None, result: dict) -> dict:
     return {"action": "send", "reply_text": reply}
 
 
+def _decide(msg: IncomingMessage, name: str | None, mode: str) -> dict:
+    result = _draft(msg)
+    try:
+        reason = _hold_reason(msg, mode, result)
+        add_user_message(msg.from_, result["resolved_text"])
+    except Exception as err:  # the message id is already claimed, so it must still reach the owner
+        log_event("decision_failed", level="error", error=type(err).__name__)
+        reason = "error"
+    return _hold(msg, name, result, reason) if reason else _send(msg, name, result)
+
+
+def _check_bridge(token: str) -> None:
+    expected = os.getenv("BRIDGE_API_TOKEN", "")
+    if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(401, "unauthorized")
+
+
+class FailedSend(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    from_: str = Field(alias="from", max_length=100)
+    number: str | None = None
+    body: str = Field(default="", max_length=65536)
+    reply_text: str = Field(max_length=4000)
+
+
+@app.post("/send-failed")
+def send_failed(msg: FailedSend, x_bridge_token: str = Header(default="")):
+    """The bridge could not deliver an automatic reply: queue it for the owner, never retry."""
+    _check_bridge(x_bridge_token)
+    db.add_held(msg.from_, msg.body, msg.reply_text, reason="send_failed", number=msg.number)
+    db.log("send_unknown", msg.from_)
+    return {"status": "held"}
+
+
 @app.post("/webhook")
 def webhook(msg: IncomingMessage, x_bridge_token: str = Header(default="")):
     # A plain def runs in a worker thread, so slow model calls don't block the server.
-    expected = os.getenv("BRIDGE_API_TOKEN", "")
-    if not expected or not hmac.compare_digest(x_bridge_token.encode(), expected.encode()):
-        raise HTTPException(401, "unauthorized")
+    _check_bridge(x_bridge_token)
     if not is_allowed(msg.from_, msg.number):
         return {"action": "ignore"}
     name = name_for(msg.from_, msg.number)
     mode = db.get_mode(name)
     if mode == "ignore" or (msg.id and not ledger.claim(msg.id)):
         return {"action": "ignore"}
-
-    result = _draft(msg)
-    reason = _hold_reason(msg, mode, result)
-    add_user_message(msg.from_, result["resolved_text"])
-    return _hold(msg, name, result, reason) if reason else _send(msg, name, result)
+    return _decide(msg, name, mode)
 
 
 @app.get("/health")

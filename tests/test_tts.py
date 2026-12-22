@@ -1,7 +1,7 @@
-from app.tts import MAX_SPEECH_CHARS, clean_for_speech, pick_voice
+from app.tts import DEFAULT_ARABIC_VOICE, DEFAULT_VOICE, MAX_SPEECH_CHARS, clean_for_speech, pick_voice
 
 
-def test_arabic_text_gets_the_egyptian_voice_and_english_gets_english():
+def test_arabic_text_gets_the_arabic_voice_and_english_gets_english():
     assert pick_voice("تمام انا جاية دلوقتي") == "ar-EG-SalmaNeural"
     assert pick_voice("on my way") == "en-US-AriaNeural"
     assert pick_voice("تمام ok") == "ar-EG-SalmaNeural"       # mostly Arabic letters
@@ -10,6 +10,13 @@ def test_arabic_text_gets_the_egyptian_voice_and_english_gets_english():
 def test_voice_can_be_overridden(monkeypatch):
     monkeypatch.setenv("DASHBOARD_VOICE_AR", "ar-EG-ShakirNeural")
     assert pick_voice("اهلا") == "ar-EG-ShakirNeural"
+
+
+def test_empty_voice_override_falls_back_to_the_default(monkeypatch):
+    monkeypatch.setenv("DASHBOARD_VOICE_AR", "")
+    monkeypatch.setenv("DASHBOARD_VOICE_EN", "")
+    assert pick_voice("اهلا") == DEFAULT_ARABIC_VOICE
+    assert pick_voice("hello") == DEFAULT_VOICE
 
 
 def test_emoji_and_markdown_are_not_read_out():

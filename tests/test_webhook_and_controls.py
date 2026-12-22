@@ -1,23 +1,26 @@
 # fake-test-number fixture
 import pytest
 
-from app import main
+from app import judge, main
 
 HEADERS = {"x-bridge-token": "bridge-secret"}
 
 
 def msg(**over):
-    return {"from": "+15550100000@c.us", "number": "+15550100000", "body": "hi", "type": "text", **over}
+    return {"from": "+15550100000@c.us", "number": "+15550100000", "body": "where are you", "type": "text", **over}
 
 
 @pytest.fixture()
 def agent(monkeypatch):
-    state = {"action": "send", "hold_reason": ""}
+    """Stand-in model: a grounded, plain English draft that the judge approves."""
+    state = {"reply_text": "at home", "grounded": True, "needs_owner": False}
 
     def fake(contact_id, message_type, raw_text, media_base64):
-        return {"resolved_text": raw_text, "reply_text": "اه ماشي", **state}
+        return {"resolved_text": raw_text, "history": [], **state}
 
     monkeypatch.setattr(main, "run_agent", fake)
+    monkeypatch.setattr(judge, "passes", lambda *a: True)
+    monkeypatch.delenv("AUTO_REPLY_NON_ENGLISH", raising=False)
     return state
 
 
@@ -45,7 +48,9 @@ def test_groups_are_ignored_by_default(client, agent):
 
 
 def test_agent_hold_is_queued_with_name_and_reason(signed_in, agent):
-    agent.update(action="hold", hold_reason="needs_owner")
+    signed_in.post("/api/auto-reply", json={"enabled": True})
+    signed_in.post("/api/contact-modes", json={"name": "Mom", "mode": "auto"})
+    agent.update(needs_owner=True)
     assert signed_in.post("/webhook", json=msg(), headers=HEADERS).json()["action"] == "hold"
     item = signed_in.get("/api/held").json()["items"][0]
     assert item["name"] == "Mom" and item["reason"] == "needs_owner"
@@ -103,16 +108,16 @@ def test_activity_feed_resolves_names(signed_in, agent):
 def test_messages_endpoint_lists_both_directions(signed_in, agent):
     signed_in.post("/api/auto-reply", json={"enabled": True})
     signed_in.post("/api/contact-modes", json={"name": "Mom", "mode": "auto"})
-    signed_in.post("/webhook", json=msg(body="هتيجي؟"), headers=HEADERS)
+    signed_in.post("/webhook", json=msg(body="where are you"), headers=HEADERS)
     items = signed_in.get("/api/messages?range=today").json()["items"]
     assert [(m["direction"], m["name"]) for m in items] == [("out", "Mom"), ("in", "Mom")]
-    assert signed_in.get("/api/messages?contact=mom&direction=received").json()["items"][0]["body"] == "هتيجي؟"
+    assert signed_in.get("/api/messages?contact=mom&direction=received").json()["items"][0]["body"] == "where are you"
     assert signed_in.get("/api/messages?contact=Nobody").status_code == 400
     assert signed_in.get("/api/messages?range=forever").status_code == 422
 
 
 def test_held_messages_are_logged_as_incoming_only(signed_in, agent):
-    agent.update(action="hold", hold_reason="needs_owner")
+    agent.update(needs_owner=True)
     signed_in.post("/webhook", json=msg(), headers=HEADERS)
     items = signed_in.get("/api/messages").json()["items"]
     assert [m["direction"] for m in items] == ["in"] and items[0]["outcome"] == "held"

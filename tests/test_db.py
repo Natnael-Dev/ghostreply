@@ -61,7 +61,7 @@ def test_message_log_filters_and_order(fresh_db):
 def test_message_log_time_window_and_purge(fresh_db):
     import time
     fresh_db.log_message("1@c.us", "Mom", "in", "old", "replied")
-    with fresh_db._db() as c:
+    with fresh_db.connect() as c:
         c.execute("UPDATE message_log SET ts = ?", (time.time() - 40 * 86400,))
     fresh_db.log_message("1@c.us", "Mom", "in", "new", "replied")
     assert [m["body"] for m in fresh_db.query_messages(since=time.time() - 86400)] == ["new"]

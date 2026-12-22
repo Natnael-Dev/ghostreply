@@ -2,6 +2,7 @@
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 
@@ -37,8 +38,6 @@ def get_applied_migrations(conn: sqlite3.Connection) -> set[str]:
     rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
     return {r[0] for r in rows}
 
-
-import re
 
 ALTER_COLUMN_PATTERN = re.compile(
     r"^\s*ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)\s+",
@@ -90,7 +89,7 @@ def _apply_migration_sql(conn: sqlite3.Connection, sql_content: str) -> None:
 
 def run_migrations(db_path: Path, migrations_dir: Path | None = None) -> list[str]:
     """Apply all pending SQL migrations forward-only in lexical order.
-    
+
     Creates a timestamped backup before applying any new migrations.
     Returns list of newly applied migration names.
     """

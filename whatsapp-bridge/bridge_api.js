@@ -1,7 +1,9 @@
 // Local API so the Python backend can ask the bridge to send things.
 // Listens on 127.0.0.1 only, needs a secret header, and can only message
 // names listed in contacts.json (never a number taken from the request).
+// Logs carry route names and error messages only, never text, coordinates or contact names.
 
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -19,6 +21,14 @@ function findEntry(name) {
     if (key.trim().toLowerCase() === wanted) return String(value).trim();
   }
   return null;
+}
+
+// Constant-time compare. timingSafeEqual throws on unequal lengths, so a
+// length mismatch is rejected first (this only reveals the token length).
+function tokenMatches(given, expected) {
+  const a = Buffer.from(String(given || ""), "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 function startBridgeApi(client) {
@@ -39,7 +49,7 @@ function startBridgeApi(client) {
     };
 
     if (req.method !== "POST" || !ROUTES.includes(req.url)) return reply(404, { error: "not found" });
-    if (req.headers["x-bridge-token"] !== token) return reply(401, { error: "unauthorized" });
+    if (!tokenMatches(req.headers["x-bridge-token"], token)) return reply(401, { error: "unauthorized" });
 
     let body = "";
     req.on("data", (chunk) => {
@@ -88,19 +98,24 @@ function startBridgeApi(client) {
           try {
             await client.sendMessage(chatId, new Location(latitude, longitude, { name: "My location", url: mapsUrl }));
           } catch (err) {
-            console.error("Pin failed, sending a map link instead:", err.stack || err);
+            console.error("Pin failed, sending a map link instead:", err.message);
             await client.sendMessage(chatId, mapsUrl);
           }
         }
-        console.log(`[send] ${req.url} -> "${data.contact}"`); // no message text or coordinates in logs
+        console.log(`[send] ${req.url}`);
         reply(200, { status: "sent" });
       } catch (err) {
-        console.error("send failed:", err.stack || err);
+        // A JSON.parse message quotes part of the body, so log only its kind.
+        console.error("send failed:", err.name === "SyntaxError" ? "invalid JSON body" : err.message);
         reply(500, { error: "send failed" });
       }
     });
   });
 
+  server.on("error", (err) => {
+    console.error(`Bridge API could not listen on 127.0.0.1:${port} (${err.code || err.message}). Exiting so the process manager can restart the bridge.`);
+    process.exit(1);
+  });
   server.listen(port, "127.0.0.1", () => console.log(`Bridge API on 127.0.0.1:${port}`));
 }
 

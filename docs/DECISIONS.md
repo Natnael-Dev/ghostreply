@@ -11,14 +11,16 @@
 - [ADR-002: Userbot and Supervised Approval Bot Topology](#adr-002-userbot-and-supervised-approval-bot-topology)
 - [ADR-003: Single Python Backend Process Topology](#adr-003-single-python-backend-process-topology)
 - [ADR-004: Hold-Only Verifier and Pure Conjunction Invariant](#adr-004-hold-only-verifier-and-pure-conjunction-invariant)
+- [ADR-005: Language Policy and Amharic Staging Gate](#adr-005-language-policy-and-amharic-staging-gate)
+- [ADR-006: Text-Only Outbound Modality](#adr-006-text-only-outbound-modality)
+- [ADR-007: Repository Open-Source License Choice](#adr-007-repository-open-source-license-choice)
+- [ADR-008: Lean Operational Hardware Profile (2 vCPU / 4 GB VPS)](#adr-008-lean-operational-hardware-profile-2-vcpu--4-gb-vps)
+- [ADR-009: Local-Only Unlock and In-Memory StringSession](#adr-009-local-only-unlock-and-in-memory-stringsession)
+- [ADR-010: Baseline History Import Choice](#adr-010-baseline-history-import-choice)
+- [ADR-011: Pre-Consumer Interface Contract Revision (v0.1.1)](#adr-011-pre-consumer-interface-contract-revision-v011)
 - [ADR-005: Vault KDF Decision & Blob Format Evolution](#adr-005-vault-kdf-decision--blob-format-evolution)
-- [ADR-006: Language Policy and Amharic Staging Gate](#adr-006-language-policy-and-amharic-staging-gate)
-- [ADR-007: Text-Only Outbound Modality](#adr-007-text-only-outbound-modality)
-- [ADR-008: Repository Open-Source License Choice](#adr-008-repository-open-source-license-choice)
-- [ADR-009: Lean Operational Hardware Profile (2 vCPU / 4 GB VPS)](#adr-009-lean-operational-hardware-profile-2-vcpu--4-gb-vps)
-- [ADR-010: Local-Only Unlock and In-Memory StringSession](#adr-010-local-only-unlock-and-in-memory-stringsession)
-- [ADR-011: Baseline History Import Choice](#adr-011-baseline-history-import-choice)
 - [ADR-012: Core Interface Contract Reconciliation (v0.2.0)](#adr-012-core-interface-contract-reconciliation-v020)
+- [ADR-013: Release 0.1.0 Scope: WhatsApp Only, Policy and Judge Gate](#adr-013-release-010-scope-whatsapp-only-policy-and-judge-gate)
 
 ---
 
@@ -209,3 +211,23 @@
   1. Explicitly document `GateDecision.decision == "AUTO_SEND"` as a reserved contract state that is never emitted until the shadow evaluation period passes.
   2. Reaffirm the safety rule that drafts held $>30$ minutes require owner reconfirmation before dispatch.
   3. Retain `Clock.sleep` as an asynchronous mockable primitive across system abstractions.
+
+---
+
+## ADR-013: Release 0.1.0 Scope: WhatsApp Only, Policy and Judge Gate
+
+- **Status:** Accepted
+- **Reversibility:** 2-way door (a channel can be added later without a data migration)
+- **Context:**
+  ADR-001 and ADR-002 describe a Telegram channel that was never built. Earlier modules for a channel layer, a LangGraph pipeline and a dispatcher were not reachable from the live send path. The live path is the webhook in `app/main.py`.
+- **Options Considered:**
+  1. *Ship WhatsApp and Telegram together.* Needs a second transport, approval bot and session handling before release.
+  2. *Ship WhatsApp only.* Remove unreachable code and list Telegram as roadmap.
+- **Decision & Rationale:**
+  1. Ship WhatsApp only. Telegram (ADR-001, ADR-002) is roadmap. Its earlier scaffolding stays in git history from before the release branch.
+  2. Remove unreachable modules and the LangGraph pipeline. The live gate is: message rules (`app/policy.py`), draft rules, the second-model judge (`app/judge.py`), then send slots (`app/ledger.py`). Rules and the judge can only force a hold.
+  3. Non-English messages are held by default (`AUTO_REPLY_NON_ENGLISH=false`). Ge'ez script is always held.
+  4. Fail closed: `auto_reply` and `direct_send` default to off, contact mode defaults to hold, and any failure holds.
+- **Consequences:**
+  - Only contacts set to Auto, with auto-reply on, can get an automatic reply. Everything else waits for the owner.
+  - ADR-001 to ADR-012 record designs that were not built or have since changed. They stay as history. `docs/ARCHITECTURE.md` describes the shipped design. `docs/SPEC.md` is historical.

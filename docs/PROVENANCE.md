@@ -1,79 +1,62 @@
-# GhostReply Codebase Provenance
+# Provenance
 
-**Document Status:** Fact-Checked Baseline Audit  
-**Audit Date:** 2026-10-10  
-**Target Repository:** `ghostreply` (`7fbfb78`)
+## Upstream source
 
----
+- Repository: https://github.com/Shahd132/Whatsapp-Assistant-Agent
+- Author: Shahd132
+- Used with the author's written permission, under this repository's MIT license (see [LICENSE](../LICENSE)).
 
-## 1. Upstream Source Repository
+## Baseline import
 
-- **Source URL:** `https://github.com/Shahd132/Whatsapp-Assistant-Agent.git`
-- **Initial Baseline Commit:** `29a3692` ("import baseline from the original whatsapp repo")
-- **Upstream License:** `null` (The upstream repository contains no license file, and the GitHub API returns `license: null`).
-- **Legal Status:** The licensing question is open. In the absence of an upstream open-source license grant, code provenance must be strictly tracked, and imported components must be cleanly decoupled or replaced.
+The baseline import is commit `29a3692`, "import baseline from the original whatsapp repo (sanitized)". It holds the upstream code this project started from. Later commits changed it.
 
----
+The table below covers the code and configuration files that came from the baseline and are still in the tree at release 0.1.0. Files marked "modified" were changed after the import. Documentation files from the baseline are not listed, because they were rewritten for this release.
 
-## 2. Baseline Import Inventory
+| File | Status |
+| --- | --- |
+| `.pre-commit-config.yaml` | unchanged |
+| `app/__init__.py` | unchanged |
+| `app/lang.py` | unchanged |
+| `app/log.py` | unchanged |
+| `evals/__init__.py` | unchanged |
+| `tests/test_dashboard_auth.py` | unchanged |
+| `tests/test_lang.py` | unchanged |
+| `tests/test_llm_parse.py` | unchanged |
+| `tests/test_phone_location.py` | unchanged |
+| `.github/workflows/ci.yml` | modified |
+| `.gitignore` | modified |
+| `app/approvals.py` | modified |
+| `app/assistant.py` | modified |
+| `app/contacts.py` | modified |
+| `app/controls.py` | modified |
+| `app/dashboard.html` | modified |
+| `app/dashboard.py` | modified |
+| `app/db.py` | modified |
+| `app/export_parser.py` | modified |
+| `app/llm.py` | modified |
+| `app/main.py` | modified |
+| `app/memory.py` | modified |
+| `app/stt.py` | modified |
+| `app/style_retrieval.py` | modified |
+| `app/tts.py` | modified |
+| `app/vision.py` | modified |
+| `evals/cases.jsonl` | modified |
+| `evals/run_eval.py` | modified |
+| `requirements.txt` | modified |
+| `scripts/build_style_index.py` | modified |
+| `scripts/extract_my_lines.py` | modified |
+| `scripts/scan_secrets.py` | modified |
+| `tests/conftest.py` | modified |
+| `tests/test_contacts.py` | modified |
+| `tests/test_db.py` | modified |
+| `tests/test_export_parser.py` | modified |
+| `tests/test_tts.py` | modified |
+| `tests/test_webhook_and_controls.py` | modified |
+| `whatsapp-bridge/bridge_api.js` | modified |
+| `whatsapp-bridge/index.js` | modified |
+| `whatsapp-bridge/package-lock.json` | modified |
+| `whatsapp-bridge/package.json` | modified |
 
-Commit `29a3692` imported 42 files from the upstream prototype repository. An analysis comparing commit `29a3692` to `HEAD` reveals the current line-level similarity and state of all 42 files:
+Baseline files that are not in the release tree: `app/agent_graph.py`, `app/download_blip.py`, `data/schedule.example.json`, `evals/results.json`, `tests/test_exporter_parser.py`.
 
-### 2.1 Unmodified Files (31 files verbatim identical to imported version)
-1. `app/dashboard.html` (100% similarity)
-2. `app/knowledge_base/about_me.txt` (100% similarity)
-3. `app/knowledge_base/ai_prompt_instructions.txt` (100% similarity)
-4. `app/knowledge_base/my_schedule.txt` (100% similarity)
-5. `app/knowledge_base/personal_facts.txt` (100% similarity)
-6. `app/knowledge_base/services_and_prices.txt` (100% similarity)
-7. `whatsapp-bridge/.gitignore` (100% similarity)
-8. `whatsapp-bridge/auth_info_baileys/.keep` (100% similarity)
-9. `whatsapp-bridge/bridge_api.js` (100% similarity)
-10. `whatsapp-bridge/check_session.js` (100% similarity)
-11. `whatsapp-bridge/clean_auth.js` (100% similarity)
-12. `whatsapp-bridge/config.js` (100% similarity)
-13. `whatsapp-bridge/delete_session.js` (100% similarity)
-14. `whatsapp-bridge/direct_baileys.js` (100% similarity)
-15. `whatsapp-bridge/direct_test.js` (100% similarity)
-16. `whatsapp-bridge/index.js` (100% similarity)
-17. `whatsapp-bridge/package.json` (100% similarity)
-18. `whatsapp-bridge/package-lock.json` (100% similarity)
-19. `whatsapp-bridge/pair.js` (100% similarity)
-20. `whatsapp-bridge/patch_baileys.js` (100% similarity)
-21. `whatsapp-bridge/qr.js` (100% similarity)
-22. `whatsapp-bridge/session_manager.js` (100% similarity)
-23. `whatsapp-bridge/status.js` (100% similarity)
-24. `whatsapp-bridge/test_client.js` (100% similarity)
-25. `whatsapp-bridge/test_connection.js` (100% similarity)
-26. `whatsapp-bridge/test_integration.js` (100% similarity)
-27. `whatsapp-bridge/test_webhook.js` (100% similarity)
-28. `whatsapp-bridge/test.js` (100% similarity)
-29. `whatsapp-bridge/test2.js` (100% similarity)
-30. `whatsapp-bridge/update_session.js` (100% similarity)
-31. `whatsapp-bridge/verify_session.js` (100% similarity)
-
-### 2.2 Modified Files (10 files refactored or hardened since import)
-1. `app/assistant.py` (partially modified with tool schema updates)
-2. `app/config.py` (heavily modified: validation, pydantic, fail-closed settings)
-3. `app/contacts.py` (modified: extraction and typing)
-4. `app/dashboard.py` (heavily modified: authentication and routes)
-5. `app/db.py` (heavily modified: audit triggers, fail-closed defaults)
-6. `app/llm.py` (heavily modified: schema parsing and structured output)
-7. `app/main.py` (heavily modified: FastAPI routing, health checks, bridge lifecycles)
-8. `app/tts.py` (refactored behind service abstraction)
-9. `app/whatsapp.py` (refactored into transport adapter)
-10. `requirements.txt` (modified: dependencies pinned, cryptography added)
-
-### 2.3 Deleted Files (1 file removed)
-1. `app/exporter.py` (removed and replaced with `app/export/` parsers)
-
----
-
-## 3. Sanitization Actions Prior to Baseline Import
-
-Before committing `29a3692` to the repository history, the owner conducted an initial sanitization pass:
-1. Stripped personal telephone numbers and contact identifiers from prototype test files.
-2. Removed runtime logging artifacts, database dumps (`.sqlite`), and session tokens.
-3. Removed hardcoded API keys from configuration files.
-
-Subsequent sanitization and security audits in Phase 6.6 confirmed that all remaining sensitive defaults have been set to fail-closed (`auto_reply="0"`, `direct_send="0"`, `contact_mode="hold"`).
+Files written for this project, with no baseline origin, are not listed.

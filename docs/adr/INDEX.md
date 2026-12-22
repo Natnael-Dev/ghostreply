@@ -16,3 +16,4 @@ The following ADRs are recorded and maintained in [`docs/DECISIONS.md`](../DECIS
 | ADR-010 | Baseline History Import Choice | Accepted | Sanitized Baseline History Strategy |
 | ADR-011 | Pre-Consumer Interface Contract Revision (v0.1.1) | Accepted | Interface Contract Freeze |
 | ADR-012 | Core Interface Contract Reconciliation (v0.2.0) | Accepted | Reserved AUTO_SEND & 30m Draft Reconfirmation |
+| ADR-013 | Release 0.1.0 Scope: WhatsApp Only, Policy and Judge Gate | Accepted | Release scope and the send gate |

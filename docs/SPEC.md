@@ -1,5 +1,7 @@
 # ghostreply Specification (v0.1)
 
+> **Historical design spec. v0.1 ships WhatsApp only, see [ARCHITECTURE.md](ARCHITECTURE.md).**
+
 **Status:** DRAFT (Phase 1 Spec Gate C - Revised)  
 **Target Repository:** `ghostreply`  
 **License Proposal:** MIT / Apache-2.0 (Proposed, pending ownership confirmation)  

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WhatsApp Assistant</title>
+<title>GhostReply</title>
 <style>
   :root{--bg:#f3f4fb;--card:#fff;--card2:#f6f7fd;--ink:#171a2b;--mute:#6a6f8a;--line:#e2e5f3;
         --a1:#6366f1;--a2:#8b5cf6;--a3:#ec4899;--a4:#14b8a6;--a5:#f59e0b;--ok:#15935f;--bad:#e11d48;
@@ -169,7 +169,7 @@
 <section id="gate" hidden>
   <form id="login">
     <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.8A8 8 0 1 1 21 12z"/></svg></div>
-    <h1>WhatsApp Assistant</h1>
+    <h1>GhostReply</h1>
     <p>Sign in to manage your assistant.</p>
     <div class="pw">
       <input id="password" type="password" name="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
@@ -185,7 +185,7 @@
   <header class="top">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.8A8 8 0 1 1 21 12z"/></svg></div>
-      <div><h1>WhatsApp Assistant</h1><small>Your replies, under your control</small></div>
+      <div><h1>GhostReply</h1><small>Your replies, under your control</small></div>
     </div>
     <div class="chips">
       <button id="autoBtn" class="chip on" type="button" aria-pressed="true" title="When paused, every reply waits for your approval">Auto-reply: On</button>
@@ -299,7 +299,11 @@
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) { showGate(); throw new Error("Session expired. Please sign in again."); }
-    if (!res.ok) throw new Error(data.detail || "Something went wrong.");
+    if (!res.ok) {
+      const err = new Error(data.detail || "Something went wrong.");
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
 
@@ -527,8 +531,8 @@
     const parts = [intro.replace(/[:：]\s*$/, "")];
     for (const m of shown) {
       const out = m.direction === "out";
-      const body = /^\[Image received\]/.test(m.body) ? (arabic ? "بعتلك صورة" : "sent a photo") : m.body;
-      parts.push(out ? `${arabic ? "انتي لـ " : "You to "}${m.name}: ${body}`
+      const body = /^\[Image received\]/.test(m.body) ? (arabic ? "اتبعتت صورة" : "sent a photo") : m.body;
+      parts.push(out ? `${arabic ? "منّي لـ " : "You to "}${m.name}: ${body}`
                      : single ? body : `${m.name}: ${body}`);
     }
     if (rest > 0) parts.push(arabic ? `وفي ${rest} رسايل أقدم على الشاشة` : `and ${rest} earlier ones on screen`);
@@ -636,7 +640,7 @@
   }
 
   function renderSuggestions() {
-    const who = contactNames[0] || "Mom";
+    const who = contactNames[0] || "someone";
     const ideas = ["Who messaged me today?", `Show what ${who} sent today`, `Tell ${who} I'll be late`];
     $("suggest").replaceChildren(...ideas.map((t) => {
       const b = btn(t, "");
@@ -664,9 +668,10 @@
   async function doSend(action) {
     if (action.type === "text") return api("/api/send-text", { contact: action.contact, text: action.text });
     const p = await position();
-    return api("/api/send-location", {
-      contact: action.contact, latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy,
+    await api("/api/phone-location", {
+      latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy,
     });
+    return api("/api/send-location", { contact: action.contact });
   }
   const failText = (err) => (err.code === 1 ? "Location permission was denied." : err.message);
 
@@ -681,7 +686,7 @@
     } catch (err) {
       say(host, `Couldn't send: ${failText(err)}\nReview it and press Send to retry.`, true);
       showProposal(host, action);
-      if (readBack) speakMany([readBack === "ar" ? "معرفتش ابعت. راجعي الرسالة على الشاشة" : "I couldn't send it. Check the message on screen."], true);
+      if (readBack) speakMany([readBack === "ar" ? "معرفتش ابعت. الرسالة على الشاشة، راجعها" : "I couldn't send it. Check the message on screen."], true);
     }
   }
 
@@ -706,7 +711,7 @@
 
   // ---- message lists (chat results and the Messages tab share this) ----
   const OUTCOME = { replied: "answered automatically", held: "held for you", auto: "auto-reply",
-                    held_sent: "sent after your approval", dashboard: "sent from this dashboard" };
+                    approved: "sent after your approval", dashboard: "sent from this dashboard" };
   function fmtTime(ts) {
     const d = new Date(ts * 1000), today = d.toDateString() === new Date().toDateString();
     return d.toLocaleString([], today ? { hour: "2-digit", minute: "2-digit" }
@@ -743,11 +748,24 @@
 
   // ---- held replies ----
   const REASONS = {
+    error: "Something went wrong while drafting it",
+    paused: "Auto-reply was paused",
+    contact_mode: "This contact is set to always ask you first",
+    media: "It has a photo, video or file in it",
+    forwarded: "It was forwarded, not written by them",
+    quoted: "It replies to an older message",
+    link: "It contains a link",
+    stale: "The conversation moved on before I replied",
+    language: "I wasn't sure which language to use",
     needs_owner: "Needs you to answer",
     not_grounded: "May contain a fact it wasn't sure about",
     empty_reply: "The model gave no usable answer",
-    paused: "Auto-reply was paused",
-    contact_mode: "This contact is set to always ask you first",
+    money: "It mentions money or a payment",
+    invite: "It's an invitation you need to accept or decline",
+    promise: "It would promise something for you",
+    judge: "A safety check flagged the reply",
+    rate_limit: "Too many replies in a short time",
+    send_failed: "An automatic reply may not have been delivered. Check WhatsApp first",
   };
   const heldList = $("heldList");
 
@@ -757,6 +775,7 @@
     incoming.dir = "auto";
     const edit = el("textarea");
     edit.value = item.reply; edit.dir = "auto"; edit.rows = 2;
+    edit.placeholder = "Write your reply";
     const row = el("div", "row");
     const send = btn("Send", "go"), dismiss = btn("Dismiss", "ghost");
     row.append(send, dismiss);
@@ -767,18 +786,33 @@
     top.append(avatar(item.name || item.from), info);
     card.append(top, edit, row);
 
-    const act = (path, makeBody, doneText) => async () => {
-      const busy = (b) => row.querySelectorAll("button").forEach((x) => (x.disabled = b));
-      busy(true);
+    const setBusy = (b) => row.querySelectorAll("button").forEach((x) => (x.disabled = b));
+    const finish = (msg) => { card.remove(); bubble("bot", msg); refreshHeld(true); };
+    const fail = (err) => { setBusy(false); bubble("bot", err.message, true); };
+
+    send.onclick = async () => {
+      if (!edit.value.trim()) { edit.focus(); return bubble("bot", "Write a reply first.", true); }
+      setBusy(true);
       try {
-        await api(path, makeBody());
-        card.remove();
-        bubble("bot", doneText);
-        refreshHeld(true);
-      } catch (err) { busy(false); bubble("bot", err.message, true); }
+        try {
+          await api(`/api/held/${item.id}/send`, { text: edit.value });
+        } catch (err) {
+          if (err.status !== 428) throw err;                 // 428: draft is over 30 minutes old
+          if (!confirm(err.message)) return setBusy(false);
+          await api(`/api/held/${item.id}/send`, { text: edit.value, confirm_old: true });
+        }
+        finish("Reply sent.");
+      } catch (err) {
+        if (err.status === 410) return finish(err.message);  // expired: drop the card
+        if (err.status === 502) { fail(err); return refreshHeld(true); }
+        fail(err);
+      }
     };
-    send.onclick = act(`/api/held/${item.id}/send`, () => ({ text: edit.value }), "Reply sent.");
-    dismiss.onclick = act(`/api/held/${item.id}/dismiss`, () => ({}), "Dismissed.");
+    dismiss.onclick = async () => {
+      setBusy(true);
+      try { await api(`/api/held/${item.id}/dismiss`, {}); finish("Dismissed."); }
+      catch (err) { fail(err); }
+    };
     return card;
   }
 
@@ -800,6 +834,7 @@
     held: (a) => `Held a reply to ${who(a)} for your approval`,
     held_sent: (a) => `You sent a held reply to ${who(a)}`,
     held_dismissed: () => "You dismissed a held reply",
+    send_unknown: (a) => `A send to ${who(a)} may not have gone through. Check WhatsApp.`,
     auto_reply_toggled: (a) => `Auto-reply turned ${a.target}`,
     direct_send_toggled: (a) => `Direct send turned ${a.target}`,
     mode_changed: (a) => `Contact setting changed: ${a.target}`,
@@ -820,7 +855,7 @@
   }
 
   // ---- per-contact modes ----
-  const MODES = { auto: "Reply automatically", hold: "Always ask me first", ignore: "Ignore" };
+  const MODES = { hold: "Always ask me first", auto: "Reply automatically", ignore: "Ignore" };
   async function loadPeople() {
     const list = $("peopleList");
     try {
@@ -831,7 +866,7 @@
         label.dir = "auto";
         const select = el("select");
         select.setAttribute("aria-label", `Mode for ${c.name}`);
-        for (const [value, text] of Object.entries(MODES)) select.add(new Option(text, value, false, value === c.mode));
+        for (const [value, text] of Object.entries(MODES)) select.add(new Option(text, value, false, value === (c.mode || "hold")));
         select.onchange = async () => {
           select.disabled = true;
           try { await api("/api/contact-modes", { name: c.name, mode: select.value }); }

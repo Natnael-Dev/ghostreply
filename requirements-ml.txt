@@ -1,0 +1,9 @@
+# Optional local models: voice-note transcription, image captions, style retrieval.
+# Large download (PyTorch). The core app runs without them and holds such messages.
+-r requirements.txt
+faster-whisper==1.2.1
+transformers==5.27.1
+torch==2.16.0
+pillow==13.0.0
+sentence-transformers==6.3.0
+numpy==2.5.5

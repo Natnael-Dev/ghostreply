@@ -22,11 +22,6 @@ SOFTWARE.
 
 ---
 
-### Licensing Scope & Upstream Notice
-
-This MIT License applies solely to original contributions in this repository.
-Files imported from the upstream prototype repository (listed in docs/PROVENANCE.md)
-originated from an unlicensed repository (license: null). Those imported files are
-NOT covered by this MIT License grant while licensing terms remain unresolved.
-See docs/PROVENANCE.md for the complete inventory of affected files.
-
+Portions of this software are derived from "Whatsapp-Assistant-Agent" by Shahd132
+(https://github.com/Shahd132/Whatsapp-Assistant-Agent), included with the author's
+written permission. See docs/PROVENANCE.md.

@@ -1,0 +1,4 @@
+# Fake placeholder TELEGRAM_API_HASH (0123456789abcdef...) in old revisions of the example file
+e01786748488c67d205f6f44013fa3acbc30b27a:.env.example:generic-api-key:16
+fd87e719017dd52b337d6dffde3f27cf1b94be35:.env.example:generic-api-key:16
+c73d44554dad2b42870f7c772200afedf8ddba96:.env.example:generic-api-key:16

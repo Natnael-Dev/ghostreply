@@ -1,0 +1,9 @@
+[flake8]
+max-line-length = 120
+exclude = .venv,whatsapp-bridge
+per-file-ignores =
+    app/llm.py:E501
+    app/assistant.py:E501
+    app/controls.py:E501
+    app/dashboard.py:E501
+    tests/*:E501

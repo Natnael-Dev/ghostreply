@@ -26,6 +26,11 @@ def parse_messages(text: str) -> list[tuple[str, str]]:
     return [(sender, body) for sender, body in messages]
 
 
+def is_skipped(body: str) -> bool:
+    """Media placeholders, deleted messages and links: nothing to learn a reply style from."""
+    return any(marker in body.lower() for marker in _SKIP)
+
+
 def build_pairs(messages: list[tuple[str, str]], owner: str) -> list[dict]:
     pairs, incoming, reply = [], [], []
 
@@ -36,7 +41,7 @@ def build_pairs(messages: list[tuple[str, str]], owner: str) -> list[dict]:
         reply.clear()
 
     for sender, body in messages:
-        if any(marker in body.lower() for marker in _SKIP):
+        if is_skipped(body):
             continue
         if sender == owner:
             if incoming:
@@ -49,11 +54,6 @@ def build_pairs(messages: list[tuple[str, str]], owner: str) -> list[dict]:
 
     # Keep short replies only, and drop any with digits: those are usually
     # facts (times, numbers) that would be stale if the model copied them.
-    seen, kept = set(), []
-    for p in pairs:
-        key = (p["incoming"], p["reply"])
-        if key in seen or not 0 < len(p["reply"]) <= 120 or len(p["incoming"]) > 300 or _DIGITS.search(p["reply"]):
-            continue
-        seen.add(key)
-        kept.append(p)
-    return kept
+    unique = {(p["incoming"], p["reply"]): p for p in pairs}  # same pair twice is the same pair
+    return [p for p in unique.values()
+            if 0 < len(p["reply"]) <= 120 and len(p["incoming"]) <= 300 and not _DIGITS.search(p["reply"])]

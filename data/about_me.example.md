@@ -1,6 +1,6 @@
 # About Me (Example Template)
 
-This file represents the personal context and factual reference profile used by ghostreply to ground its answers. In production, this file is gitignored.
+Copy this file to `data/about_me.md` (or point `ABOUT_ME_PATH` at your own file) and replace the values with your own. The whole file is given to the reply model as the only source of facts about you, so only write what it is fine for replies to state. The real file is gitignored.
 
 ## Profile
 - **Name**: Alex Doe

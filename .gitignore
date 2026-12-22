@@ -88,3 +88,12 @@ exports/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Contacts, chat exports, style index and database backups (personal data)
+contacts.json
+raw_exports/
+data/style_index/
+data/kb/
+data/*.md
+!data/*.example.md
+*.bak

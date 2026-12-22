@@ -1,25 +1,24 @@
 """Owner controls: auto-reply kill switch, per-contact modes, activity feed."""
 from datetime import datetime, timedelta
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app import contacts, db
 from app.dashboard import require_auth
+from app.llm import OWNER_TZ
 from app.log import log_event
 
 router = APIRouter()
 AUTH = [Depends(require_auth)]
-_NAMED_KINDS = {"auto_reply", "held", "held_sent"}  # audit rows whose target is a chat id
-CAIRO = ZoneInfo("Africa/Cairo")
+_NAMED_KINDS = {"auto_reply", "held", "held_sent", "send_unknown"}  # audit rows whose target is a chat id
 RANGE_LABELS = {"today": "today", "yesterday": "yesterday", "last_7_days": "in the last 7 days", "all": "in the stored history"}
 
 
 def time_bounds(label: str, now: datetime | None = None) -> tuple[float | None, float | None]:
-    """(since, until) as timestamps, using Cairo midnight as the start of a day."""
-    now = now or datetime.now(CAIRO)
+    """(since, until) as timestamps, using local midnight in OWNER_TIMEZONE as the start of a day."""
+    now = now or datetime.now(OWNER_TZ)
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     if label == "today":
         return midnight.timestamp(), None
@@ -86,7 +85,7 @@ def messages(contact: str = "", period: Literal["today", "yesterday", "last_7_da
 @router.get("/api/contact-modes", dependencies=AUTH)
 def list_modes():
     modes = db.all_modes()
-    return {"contacts": [{"name": n, "mode": modes.get(n.lower(), "auto")} for n in contacts.names()]}
+    return {"contacts": [{"name": n, "mode": modes.get(n.lower(), "hold")} for n in contacts.names()]}
 
 
 @router.post("/api/contact-modes", dependencies=AUTH)

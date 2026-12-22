@@ -52,8 +52,9 @@ IGNORED_EXTENSIONS = {
 
 ALLOWED_PHONE_TEMPLATES = {
     "about_me.example.md",
-    "schedule.example.json",
+    "contacts.example.json",
     ".env.example",
+    ".gitleaksignore",
 }
 
 
@@ -66,81 +67,74 @@ def load_local_denylist(root: Path) -> list[str]:
     return [name for name in lines if len(name) >= 3]
 
 
-def scan_file(file_path: Path, denylist: list[str]) -> list[dict]:
-    findings = []
-    if file_path.name in ALLOWED_PHONE_TEMPLATES:
-        return findings
+def is_phone(raw_match: str) -> bool:
+    digits = re.sub(r"\D", "", raw_match)
+    # 10-15 digits, minus dates, loopback and zero placeholders
+    return 10 <= len(digits) <= 15 and not digits.startswith(("2026", "127001", "0000000000"))
 
+
+def scan_line(line: str, denylist: list[str]) -> list[str]:
+    """One rule name per finding on this line."""
+    kinds = []
+    if not FAKE_NUMBER_MARKER.search(line):
+        kinds += ["phone_pattern"] * sum(is_phone(m.group(0)) for m in PHONE_CANDIDATE_REGEX.finditer(line))
+    kinds += ["denylisted_name"] * sum(bool(re.search(r"(?i)\b" + re.escape(n) + r"\b", line)) for n in denylist)
+    return kinds
+
+
+def scan_file(file_path: Path, denylist: list[str]) -> list[dict]:
+    if file_path.name in ALLOWED_PHONE_TEMPLATES:
+        return []
     try:
         with open(file_path, "r", encoding="utf-8", errors="replace") as fp:
-            for line_no, line in enumerate(fp, start=1):
-                # Check for explicit fake marker
-                has_fake_marker = bool(FAKE_NUMBER_MARKER.search(line))
-
-                # Check phone candidates
-                if not has_fake_marker:
-                    for match in PHONE_CANDIDATE_REGEX.finditer(line):
-                        raw_match = match.group(0)
-                        digits = re.sub(r"\D", "", raw_match)
-                        # Only flag if total digit count is between 10 and 15 digits
-                        if 10 <= len(digits) <= 15:
-                            # Filter obvious non-phone false positives (dates, loopback, ports)
-                            if not (digits.startswith("2026") or digits.startswith("127001") or digits.startswith("0000000000")):
-                                findings.append({
-                                    "type": "phone_pattern",
-                                    "file": str(file_path),
-                                    "line": line_no,
-                                })
-
-                # Check real names from local denylist
-                for name in denylist:
-                    if re.search(r"(?i)\b" + re.escape(name) + r"\b", line):
-                        findings.append({
-                            "type": "denylisted_name",
-                            "file": str(file_path),
-                            "line": line_no,
-                        })
+            return [{"type": kind, "file": str(file_path), "line": line_no}
+                    for line_no, line in enumerate(fp, start=1) for kind in scan_line(line, denylist)]
     except Exception:
-        pass
-    return findings
+        return []
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parent.parent
-    denylist = load_local_denylist(root)
+def find_gitleaks() -> str | None:
+    found = shutil.which("gitleaks")
+    if found:
+        return found
+    # winget installs outside PATH by default
+    winget = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+    return next((str(p) for p in winget.glob("**/gitleaks.exe")), None)
 
-    print("=== ghostreply Secret & Privacy Scan ===")
 
-    # 1. Gitleaks execution
-    gitleaks_bin = shutil.which("gitleaks")
+def run_gitleaks(root: Path) -> int:
+    """Exit code for the Gitleaks step: 0 when clean or not installed, 1 on a leak."""
+    gitleaks_bin = find_gitleaks()
     if not gitleaks_bin:
-        # Check standard winget install location on Windows
-        winget_gitleaks = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
-        for p in winget_gitleaks.glob("**/gitleaks.exe"):
-            gitleaks_bin = str(p)
-            break
-
-    if gitleaks_bin:
-        print(f"[1/2] Running Gitleaks scan ({gitleaks_bin})...")
-        res = subprocess.run([gitleaks_bin, "dir", "--no-banner", str(root)])
-        if res.returncode != 0:
-            print("ERROR: Gitleaks detected secrets!")
-            return 1
-        print("PASS: Gitleaks reported 0 leaks.")
-    else:
         print("[1/2] Gitleaks binary not found in PATH; skipping binary run.")
+        return 0
+    print(f"[1/2] Running Gitleaks scan ({gitleaks_bin})...")
+    if subprocess.run([gitleaks_bin, "git", "--no-banner", "--redact", str(root)]).returncode != 0:
+        print("ERROR: Gitleaks detected secrets!")
+        return 1
+    print("PASS: Gitleaks reported 0 leaks.")
+    return 0
 
-    # 2. Pattern and denylist scan
-    print("[2/2] Scanning files for separator-tolerant phone patterns and personal data...")
+
+def scan_tree(root: Path, denylist: list[str]) -> list[dict]:
     findings = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
         for filename in filenames:
             file_path = Path(dirpath) / filename
-            if file_path.suffix in IGNORED_EXTENSIONS:
-                continue
-            findings.extend(scan_file(file_path, denylist))
+            if file_path.suffix not in IGNORED_EXTENSIONS:
+                findings.extend(scan_file(file_path, denylist))
+    return findings
 
+
+def main() -> int:
+    root = Path(__file__).resolve().parent.parent
+    print("=== ghostreply Secret & Privacy Scan ===")
+    if run_gitleaks(root):
+        return 1
+
+    print("[2/2] Scanning files for separator-tolerant phone patterns and personal data...")
+    findings = scan_tree(root, load_local_denylist(root))
     if findings:
         print(f"FAILED: Found {len(findings)} sensitive pattern matches:")
         for f in findings:
